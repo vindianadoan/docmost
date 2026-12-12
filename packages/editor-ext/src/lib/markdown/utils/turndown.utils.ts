@@ -223,15 +223,23 @@ function taskList(turndownService: _TurndownService) {
         node.parentNode.nodeName === 'UL'
       );
     },
-    replacement: function (_content: string, node: HTMLInputElement) {
+    replacement: function (content: string, node: HTMLInputElement) {
       const isChecked = node.getAttribute('data-checked') === 'true';
-      const div = node.querySelector('div');
-      const text = div ? div.textContent.trim() : node.textContent.trim();
-
       const prefix = `- ${isChecked ? '[x]' : '[ ]'} `;
 
+      // Use the converted Markdown (not textContent) so inline marks survive,
+      // keep nested lists tight under the item's text, and indent everything
+      // after the first line so nested items stay nested.
+      content = content
+        .replace(/^\n+/, '')
+        .replace(/\n+$/, '\n')
+        .replace(/\n{2,}(?=(?:[-*+]|\d+\.) )/g, '\n')
+        .replace(/\n(?!$)/g, '\n  ');
+
       return (
-        prefix + text + (node.nextSibling && !/\n$/.test(text) ? '\n' : '')
+        prefix +
+        content +
+        (node.nextSibling && !/\n$/.test(content) ? '\n' : '')
       );
     },
   });
