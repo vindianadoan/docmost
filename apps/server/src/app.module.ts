@@ -32,6 +32,7 @@ import { NoopAuditModule } from './integrations/audit/audit.module';
 import { ThrottleModule } from './integrations/throttle/throttle.module';
 import { OutboundModule } from './integrations/outbound/outbound.module';
 import { EncryptionModule } from './integrations/encryption/encryption.module';
+import { ClaudeMcpModule } from './integrations/claude-mcp/claude-mcp.module';
 
 const enterpriseModules = [];
 try {
@@ -93,6 +94,7 @@ try {
     ImportModule,
     ExportModule,
     LinkPreviewModule,
+    ClaudeMcpModule,
     StorageModule.forRootAsync({
       imports: [EnvironmentModule],
     }),
