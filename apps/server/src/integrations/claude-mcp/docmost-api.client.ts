@@ -25,7 +25,11 @@ export class DocmostApiClient {
       type: JwtType.ACCESS,
     } as JwtPayload;
     const token = this.jwtService.sign(payload, { expiresIn: '2m' });
+    return this.postWithToken(token, path, body);
+  }
 
+  /** Call the API with an existing Docmost access token (e.g. a session cookie). */
+  async postWithToken<T = any>(token: string, path: string, body: object = {}): Promise<T> {
     const res = await fetch(`${this.baseUrl}${path}`, {
       method: 'POST',
       headers: {

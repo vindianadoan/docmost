@@ -4,9 +4,11 @@ import { UserRepo } from '@docmost/db/repos/user/user.repo';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { User } from '@docmost/db/types/entity.types';
 import { isUserDisabled } from '../../common/helpers';
+import { McpOAuthStore } from './oauth/mcp-oauth.store';
 
 /**
- * Personal MCP tokens, configured with the MCP_TOKENS environment variable:
+ * Authenticates /mcp requests: OAuth access tokens (see oauth/), or personal
+ * static tokens configured with the MCP_TOKENS environment variable:
  *
  *   MCP_TOKENS=alice@example.com:<token>,bob@example.com:<token>
  *
@@ -21,6 +23,7 @@ export class McpAuthService {
   constructor(
     private readonly userRepo: UserRepo,
     private readonly workspaceRepo: WorkspaceRepo,
+    private readonly oauthStore: McpOAuthStore,
   ) {
     this.tokens = (process.env.MCP_TOKENS ?? '')
       .split(',')
@@ -36,18 +39,25 @@ export class McpAuthService {
         }
         return [{ email, digest: digest(token) }];
       });
-    this.logger.log(`MCP enabled for ${this.tokens.length} token(s)`);
-  }
-
-  get enabled(): boolean {
-    return this.tokens.length > 0;
+    this.logger.log(`MCP: ${this.tokens.length} static token(s); OAuth enabled`);
   }
 
   /** Resolve the user for an `Authorization: Bearer <token>` header, or null. */
   async authenticate(header: string | undefined): Promise<User | null> {
     const match = /^Bearer\s+(.+)$/i.exec(header ?? '');
     if (!match) return null;
-    const presented = digest(match[1].trim());
+    const raw = match[1].trim();
+
+    // OAuth access tokens (claude.ai, Claude apps)
+    if (raw.startsWith('dma_')) {
+      const grant = await this.oauthStore.grantForAccessToken(raw);
+      if (!grant) return null;
+      const user = await this.userRepo.findById(grant.userId, grant.workspaceId);
+      return user && !isUserDisabled(user) ? user : null;
+    }
+
+    // Static personal tokens from MCP_TOKENS (Claude Code)
+    const presented = digest(raw);
     const entry = this.tokens.find((t) => timingSafeEqual(t.digest, presented));
     if (!entry) return null;
 
